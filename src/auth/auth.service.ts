@@ -158,7 +158,7 @@ export class AuthService {
         );
       }
 
-      const user = (await this.tenantService.getTenantClient(tenantName)).usuario.findUnique({
+      const user = await (await this.tenantService.getTenantClient(tenantName)).usuario!.findUnique({
         where: {
           id: createStoreDto.usuarioId,
         },
@@ -168,6 +168,16 @@ export class AuthService {
 
       if (!user) {
         throw new HttpException('Usuário não encontrado', HttpStatus.NOT_FOUND);
+      }
+
+      const verifyStore = await (await this.tenantService.getTenantClient(tenantName)).plugmarket_loja_config!.findUnique({
+        where: {
+          cnpj: createStoreDto.cnpj,
+        },
+      });
+
+      if (verifyStore) {
+        throw new HttpException('Loja já cadastrada', HttpStatus.BAD_REQUEST);
       }
 
       // esse token é gerado pelo plug4market, apenas fazemos requsição para obter
@@ -199,18 +209,38 @@ export class AuthService {
       return novaLoja;
 
 
-    } catch (error) {
-      this.logger.error(
-        'Erro ao criar loja no Plug4Market',
-        error?.response?.data || error.message,
-      );
+    } catch (error: any) {
+      this.logger.error('Erro ao criar loja', error?.response?.data || error.message);
 
-      if (error.response) {
-        throw new HttpException(
-          error.response.data,
-          error.response.status,
-        );
+      if (error.response?.data) {
+        const data = error.response.data;
+
+        if (data.error_messages && Array.isArray(data.error_messages)) {
+          const allMessages: string[] = [];
+
+          data.error_messages.forEach((errObj: any) => {
+            if (Array.isArray(errObj.message)) {
+              allMessages.push(...errObj.message);
+            } else if (typeof errObj.message === 'string') {
+              allMessages.push(errObj.message);
+            }
+          });
+
+          if (allMessages.length > 0) {
+            throw new HttpException(allMessages, data.error_status || HttpStatus.BAD_REQUEST);
+          }
+        }
+
+        const { message, statusCode } = data;
+        if (Array.isArray(message) || typeof message === 'string') {
+          throw new HttpException(message, statusCode || HttpStatus.BAD_REQUEST);
+        }
       }
+
+      throw new HttpException(
+        'Falha desconhecida ao criar loja',
+        HttpStatus.INTERNAL_SERVER_ERROR
+      );
     }
   }
 

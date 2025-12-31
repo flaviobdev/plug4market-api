@@ -45,9 +45,19 @@ export class Plug4MarketService {
 
       this.logger.log(`Plug4Market Response Status: ${response.status}`);
 
-      const { data } = response;
+      const data = response.data;
 
-      return data;
+      if (data.error_status) {
+        throw new HttpException(data.error_message, data.error_status);
+      }
+
+      const success = {
+        sku: createProductDto.sku,
+        statusCode: HttpStatus.CREATED,
+        message: 'Produto cadastrado com sucesso',
+      };
+
+      return success;
     } catch (error) {
       console.log(error);
       this.logger.error(
@@ -134,9 +144,19 @@ export class Plug4MarketService {
 
       this.logger.log(`Plug4Market Response Status: ${response.status}`);
 
-      const { data } = response;
+      const data = response.data;
 
-      return data;
+      if (data.error_status) {
+        throw new HttpException(data.error_message, data.error_status);
+      }
+
+      const success = {
+        sku: skuDto.sku,
+        statusCode: HttpStatus.OK,
+        message: 'Produto atualizado com sucesso',
+      };
+
+      return success;
     } catch (error) {
       console.log(error);
       this.logger.error(

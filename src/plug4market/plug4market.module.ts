@@ -10,6 +10,8 @@ import { HttpConfigService } from '../common/http/http-config.service';
 import { ApiExceptionFilter } from '../common/filters/exception-filter';
 import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from '../auth/auth.module';
+import { ApiTokenRefreshTasks } from './tasks/api-token-refresh.task';
+import { ApiTokenProcessor } from './processors/api-token.processor';
 @Module({
   imports: [
     HttpModule.register({
@@ -30,6 +32,8 @@ import { AuthModule } from '../auth/auth.module';
     Plug4MarketService,
     TokenRefreshTasks,
     TokenProcessor,
+    ApiTokenRefreshTasks,
+    ApiTokenProcessor,
     HttpConfigService,
     {
       provide: APP_FILTER,
