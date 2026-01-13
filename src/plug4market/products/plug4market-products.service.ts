@@ -10,8 +10,8 @@ import { SkuDto } from './dto/sku.dto';
 
 
 @Injectable()
-export class Plug4MarketService {
-  private readonly logger = new Logger(Plug4MarketService.name);
+export class Plug4MarketProductsService {
+  private readonly logger = new Logger(Plug4MarketProductsService.name);
 
 
   constructor(
@@ -20,8 +20,7 @@ export class Plug4MarketService {
   ) { }
 
 
-
-  public async createProduct(createProductDto: CreateProductDto, tenantName: string) {
+  public async create(createProductDto: CreateProductDto, tenantName: string) {
     this.logger.log('Iniciando criação de produto no Plug4Market');
 
     const prisma = await this.tenantService.getTenantClient(tenantName);
@@ -120,7 +119,7 @@ export class Plug4MarketService {
     }
   }
 
-  public async updateProduct(updateProductDto: UpdateProductDto, skuDto: SkuDto, tenantName: string) {
+  public async update(updateProductDto: UpdateProductDto, skuDto: SkuDto, tenantName: string) {
     this.logger.log('Iniciando atualização de produto no Plug4Market');
 
     const prisma = await this.tenantService.getTenantClient(tenantName);
@@ -174,7 +173,7 @@ export class Plug4MarketService {
     }
   }
 
-  public async deleteProduct(skuDto: SkuDto, tenantName: string) {
+  public async delete(skuDto: SkuDto, tenantName: string) {
     this.logger.log('Iniciando exclusão de produto no Plug4Market');
 
     const prisma = await this.tenantService.getTenantClient(tenantName);
@@ -218,5 +217,8 @@ export class Plug4MarketService {
       throw error;
     }
   }
+
+
+
 
 }

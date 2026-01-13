@@ -1,5 +1,5 @@
 import { PartialType, PickType } from '@nestjs/mapped-types';
-import { CreateProductDto } from 'src/plug4market/dto/create-product.dto';
+import { CreateProductDto } from 'src/plug4market/products/dto/create-product.dto';
 import { IsNotEmpty, IsString } from 'class-validator';
 
 // 1. All fields from CreateProductDto become optional

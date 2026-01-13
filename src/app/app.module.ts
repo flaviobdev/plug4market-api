@@ -10,6 +10,7 @@ import { BullModule } from '@nestjs/bull';
 import { AuthModule } from '../auth/auth.module';
 import { MasterUserModule } from '../master-user/master-user.module';
 import { ImportModule } from '../import/import.module';
+import { WebhookModule } from 'src/webhook/webhook.module';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { ImportModule } from '../import/import.module';
     AuthModule,
     PrismaModule,
     Plug4MarketModule,
+    WebhookModule,
     ScheduleModule.forRoot(),
     BullModule.forRoot({
       redis: {

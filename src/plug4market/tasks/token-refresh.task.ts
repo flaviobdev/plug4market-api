@@ -14,7 +14,7 @@ export class TokenRefreshTasks {
     @InjectQueue('token-refresh') private readonly tokenQueue: Queue,
   ) { }
 
-  @Cron(CronExpression.EVERY_HOUR)
+  @Cron(CronExpression.EVERY_10_MINUTES)
   async handleTokenRefresh() {
     try {
       this.logger.log('Buscando clientes ativos no SQLite para agendar refresh...');

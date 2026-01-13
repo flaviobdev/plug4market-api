@@ -19,7 +19,7 @@ export class ApiTokenRefreshTasks implements OnModuleInit {
     await this.handleTokenVerification();
   }
 
-  @Cron(CronExpression.EVERY_HOUR)
+  @Cron(CronExpression.EVERY_10_MINUTES)
   async handleTokenVerification() {
     try {
       this.logger.log('Iniciando ciclo de verificação de tokens API internos...');

@@ -474,6 +474,7 @@ model embalagem {
   custodereferencia  Decimal?  @default(0.0000000000) @db.Decimal(65, 10)
   endereco           String?   @db.Text
   ncm                String    @default("00000000") @db.VarChar(10)
+  estoque_reservado  Decimal?  @default(0.00) @db.Decimal(15, 2)
 }
 
 model embalagemanexo {
@@ -660,6 +661,7 @@ model financeirocentrodecusto {
   data                       DateTime @default(now()) @db.Timestamp(0)
   usuario_id                 Int
   pai                        Int      @default(0)
+  custo_operacional          Boolean  @default(false)
 }
 
 model financeiroconta {
@@ -924,6 +926,7 @@ model fiscalimpostoextra {
   pis                           Decimal?  @default(0.0000) @db.Decimal(10, 4)
   cclasstribibs                 String?   @default("010101") @db.VarChar(10)
   cstibs                        String?   @default("000") @db.VarChar(3)
+  cstis                         String?   @default("000") @db.VarChar(3)
   vigencia_reforma              DateTime? @default(dbgenerated("('2026-01-05')")) @db.Date
   fiscalprodverenquadramento_id Int
 
@@ -1499,6 +1502,7 @@ model materiaprima {
   unidade_id           Int?
   endereco             String?  @db.Text
   ncm                  String?  @db.Text
+  estoque_reservado    Decimal? @default(0.00) @db.Decimal(15, 2)
 }
 
 model materiaprimaalergenicos {
@@ -1608,9 +1612,6 @@ model ordemproducao {
   estoquebaixado         Int      @default(0)
   ordemproducaostatus_id Int      @default(1)
   observacao             String   @db.Text
-  unidade                String?  @default("g") @db.VarChar(5)
-  estoquesemiacabado     Decimal? @default(0.000) @db.Decimal(10, 3)
-  casas_decimais         Int?     @default(3)
 }
 
 model ordemproducaoanexo {
@@ -2225,6 +2226,7 @@ model produtoacabado {
   processo               String?  @db.VarChar(45)
   linkpromocional        String?  @db.Text
   texto                  String?  @db.Text
+  anotacoes              String?  @db.Text
   exibir_marca_qrcode    Boolean  @default(true)
 }
 
@@ -2311,33 +2313,60 @@ model produtostatus {
 }
 
 model produtoversao {
-  id                      Int       @id @default(autoincrement())
-  nome                    String    @db.Text
-  produtoacabado_id       Int
-  produtomarca_id         Int
-  codigo                  String    @db.Text
-  embalagem_idprimaria    Int
-  embalagem_idsecundaria  Int
-  destinacao              String    @db.Text
-  codigogtinean           String    @db.Text
-  codigocomercial         String    @db.Text
-  peso                    Decimal   @db.Decimal(10, 4)
-  produtostatus_id        Int?
-  lancamento              DateTime? @db.Date
-  orgaoregulador          String?   @db.Text
-  regularizacaoprocesso   String?   @db.Text
-  regularizacaoexpediente String?   @db.Text
-  regularizacaotransacao  String?   @db.Text
-  regularizacaovalidade   String?   @db.Text
-  regularizacao           String?   @db.Text
-  regularizado            Int?
-  versao                  String?   @db.Text
-  estoqueminimo           Decimal?  @default(0.000) @db.Decimal(60, 3)
-  estoquemaximo           Decimal?  @default(0.000) @db.Decimal(60, 3)
-  custo                   Decimal   @default(0.000) @db.Decimal(60, 3)
-  precodevenda            Decimal?  @default(10.000) @db.Decimal(60, 3)
-  dizeres_rotulagem       String?   @default("") @db.Text
-  modo_uso                String?   @default("") @db.Text
+  id                         Int                    @id @default(autoincrement())
+  nome                       String                 @db.Text
+  produtoacabado_id          Int
+  produtomarca_id            Int
+  codigo                     String                 @db.Text
+  embalagem_idprimaria       Int
+  embalagem_idsecundaria     Int
+  destinacao                 String                 @db.Text
+  codigogtinean              String                 @db.Text
+  codigocomercial            String                 @db.Text
+  peso                       Decimal                @db.Decimal(10, 4)
+  unit_multiplier            Decimal?               @default(1.0000) @db.Decimal(10, 4)
+  measurement_unit           String?                @default("un") @db.VarChar(10)
+  sales_channels             String?                @db.VarChar(255)
+  produtostatus_id           Int?
+  lancamento                 DateTime?              @db.Date
+  orgaoregulador             String?                @db.Text
+  regularizacaoprocesso      String?                @db.Text
+  regularizacaoexpediente    String?                @db.Text
+  regularizacaotransacao     String?                @db.Text
+  regularizacaovalidade      String?                @db.Text
+  regularizacao              String?                @db.Text
+  regularizado               Int?
+  versao                     String?                @db.Text
+  estoqueminimo              Decimal?               @default(0.000) @db.Decimal(60, 3)
+  estoquemaximo              Decimal?               @default(0.000) @db.Decimal(60, 3)
+  custo                      Decimal                @default(0.000) @db.Decimal(60, 3)
+  precodevenda               Decimal?               @default(10.000) @db.Decimal(60, 3)
+  sale_price                 Decimal?               @db.Decimal(10, 2)
+  sale_date_start            DateTime?              @db.DateTime(0)
+  sale_date_end              DateTime?              @db.DateTime(0)
+  dizeres_rotulagem          String?                @default("") @db.Text
+  modo_uso                   String?                @default("") @db.Text
+  width                      Decimal?               @default(0.00) @db.Decimal(10, 2)
+  height                     Decimal?               @default(0.00) @db.Decimal(10, 2)
+  length                     Decimal?               @default(0.00) @db.Decimal(10, 2)
+  crossdocking               Int?                   @default(0)
+  warranty                   Int?                   @default(0)
+  brand_name                 String?                @db.VarChar(100)
+  model_name                 String?                @db.VarChar(100)
+  voltage                    String?                @db.VarChar(50)
+  flavor                     String?                @db.VarChar(100)
+  color                      String?                @db.VarChar(50)
+  gender                     String?                @db.VarChar(50)
+  size                       String?                @db.VarChar(50)
+  plug4market_category_id    String?                @db.VarChar(50)
+  plug4market_subcategory_id Int?
+  anatel_code                String?                @db.VarChar(50)
+  inmetro_code               String?                @db.VarChar(50)
+  mapa_code                  String?                @db.VarChar(50)
+  anvisa_code                String?                @db.VarChar(50)
+  condition                  String?                @default("novo") @db.VarChar(20)
+  plug4market_sent           Boolean                @default(false)
+  produtoversao_imagem       produtoversao_imagem[]
 }
 
 model produtoversaoanexo {
@@ -2853,6 +2882,113 @@ model ImportSession {
   created_at  DateTime              @default(now()) @db.Timestamp(0)
   updated_at  DateTime              @default(now()) @db.Timestamp(0)
   ImportError ImportError[]
+}
+
+model PlugMarketCategory {
+  id                           Int                            @id @default(autoincrement())
+  name                         String                         @db.VarChar(255)
+  parent_id                    Int?
+  plug4market_synced           Boolean?                       @default(false)
+  created_at                   DateTime                       @default(now()) @db.Timestamp(0)
+  plugmarket_categories        PlugMarketCategory?            @relation("plugmarket_categoriesToplugmarket_categories", fields: [parent_id], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "plugmarket_categories_ibfk_1")
+  other_plugmarket_categories  PlugMarketCategory[]           @relation("plugmarket_categoriesToplugmarket_categories")
+  plugmarket_category_mappings plugmarket_category_mappings[]
+
+  @@index([parent_id], map: "parent_id")
+  @@map("plugmarket_categories")
+}
+
+model produtoversao_imagem {
+  id               Int           @id @default(autoincrement())
+  produtoversao_id Int
+  url              String        @db.Text
+  ordem            Int?          @default(0)
+  produtoversao    produtoversao @relation(fields: [produtoversao_id], references: [id], onDelete: Cascade, map: "FK_produtoversao_imagem_produtoversao")
+
+  @@index([produtoversao_id], map: "FK_produtoversao_imagem_produtoversao")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plugmarket_category_mappings {
+  id                    Int                @id @default(autoincrement())
+  category_id           Int
+  channel_id            Int
+  external_category_id  String             @db.VarChar(255)
+  created_at            DateTime           @default(now()) @db.Timestamp(0)
+  plugmarket_categories PlugMarketCategory @relation(fields: [category_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_mapping_category")
+
+  @@unique([category_id, channel_id], map: "unique_cat_channel")
+  @@index([category_id], map: "idx_category_mapping")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plugmarket_customers {
+  id                Int                 @id @default(autoincrement())
+  tenant_cnpj       String              @db.VarChar(14)
+  external_id       String?             @db.VarChar(100)
+  name              String              @db.VarChar(255)
+  document          String?             @unique(map: "unique_document") @db.VarChar(20)
+  email             String?             @db.VarChar(255)
+  phone             String?             @db.VarChar(50)
+  created_at        DateTime            @default(now()) @db.Timestamp(0)
+  plugmarket_orders plugmarket_orders[]
+
+  @@index([document], map: "idx_customer_doc")
+}
+
+model plugmarket_order_items {
+  id                Int               @id @default(autoincrement())
+  order_id          Int
+  produtoversao_id  Int?
+  sku               String            @db.VarChar(100)
+  title             String            @db.VarChar(255)
+  quantity          Int
+  unit_price        Decimal           @db.Decimal(10, 2)
+  plugmarket_orders plugmarket_orders @relation(fields: [order_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "plugmarket_order_items_ibfk_1")
+
+  @@index([order_id], map: "order_id")
+  @@index([produtoversao_id], map: "idx_produtoversao_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plugmarket_orders {
+  id                     Int                      @id @default(autoincrement())
+  tenant_cnpj            String                   @db.VarChar(14)
+  external_id            String                   @unique(map: "uk_external_id") @db.VarChar(100)
+  market_order_id        String?                  @db.VarChar(100)
+  total_amount           Decimal                  @db.Decimal(10, 2)
+  shipping_cost          Decimal?                 @default(0.00) @db.Decimal(10, 2)
+  status                 String                   @db.VarChar(50)
+  invoice_key            String                   @db.Text
+  invoice_xml            String                   @db.Text
+  invoice_number         String                   @db.Text
+  invoice_series         String?                  @db.VarChar(20)
+  invoice_date           DateTime?                @db.DateTime(0)
+  shipping_carrier       String?                  @db.VarChar(100)
+  tracking_number        String?                  @db.VarChar(100)
+  tracking_url           String?                  @db.Text
+  sale_channel_name      String?                  @db.VarChar(50)
+  customer_id            Int
+  created_at_mkt         DateTime?                @db.DateTime(0)
+  imported_at            DateTime                 @default(now()) @db.Timestamp(0)
+  plugmarket_order_items plugmarket_order_items[]
+  plugmarket_customers   plugmarket_customers     @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "plugmarket_orders_ibfk_1")
+
+  @@index([customer_id], map: "customer_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model plugmarket_announcements {
+  id           Int      @id @default(autoincrement())
+  product_id   Int
+  sku          String   @db.VarChar(100)
+  external_id  String   @unique(map: "uk_announcement") @db.VarChar(100)
+  market_type  String   @db.VarChar(50)
+  sale_channel Int      @default(7)
+  status       String?  @default("ACTIVE") @db.VarChar(50)
+  created_at   DateTime @default(now()) @db.Timestamp(0)
+
+  @@index([sku], map: "idx_sku")
 }
 
 enum fiscalcreditopresumido_tipo {

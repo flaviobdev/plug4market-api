@@ -1,7 +1,10 @@
 import { Module } from '@nestjs/common';
-import { Plug4MarketService } from './plug4market.service';
+import { Plug4MarketProductsService } from './products/plug4market-products.service';
 import { HttpModule } from '@nestjs/axios';
-import { Plug4MarketController } from './plug4market.controller';
+import { Plug4MarketCategoriesController } from './categories/plug4market-categories.controller';
+import { Plug4MarketProductsController } from './products/plug4market-products.controller';
+import { Plug4MarketOrdersController } from './orders/plug4market-orders.controller';
+
 import { PrismaModule } from 'src/prisma/prisma.module';
 import { BullModule } from '@nestjs/bull';
 import { TokenRefreshTasks } from './tasks/token-refresh.task';
@@ -12,6 +15,9 @@ import { APP_FILTER } from '@nestjs/core';
 import { AuthModule } from '../auth/auth.module';
 import { ApiTokenRefreshTasks } from './tasks/api-token-refresh.task';
 import { ApiTokenProcessor } from './processors/api-token.processor';
+import { Plug4MarketCategoriesService } from './categories/plug4market-categories.service';
+import { Plug4MarketOrdersService } from './orders/plug4market-orders.service';
+import { Plug4MarketAnnouncementsService } from './announcements/plug4market-announcements.service';
 @Module({
   imports: [
     HttpModule.register({
@@ -29,7 +35,10 @@ import { ApiTokenProcessor } from './processors/api-token.processor';
     AuthModule
   ],
   providers: [
-    Plug4MarketService,
+    Plug4MarketProductsService,
+    Plug4MarketCategoriesService,
+    Plug4MarketOrdersService,
+    Plug4MarketAnnouncementsService,
     TokenRefreshTasks,
     TokenProcessor,
     ApiTokenRefreshTasks,
@@ -40,7 +49,11 @@ import { ApiTokenProcessor } from './processors/api-token.processor';
       useClass: ApiExceptionFilter
     }
   ],
-  controllers: [Plug4MarketController],
-  exports: [Plug4MarketService],
+  controllers: [
+    Plug4MarketCategoriesController, 
+    Plug4MarketProductsController, 
+    Plug4MarketOrdersController,
+  ],
+  exports: [Plug4MarketProductsService, Plug4MarketCategoriesService, Plug4MarketOrdersService],
 })
 export class Plug4MarketModule { }
