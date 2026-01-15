@@ -2216,18 +2216,24 @@ model produto {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model produtoacabado {
-  id                     Int      @id @default(autoincrement())
-  produto_id             Int
-  produtomarca_id        Int
-  produtoacabadolinha_id Int?
-  produtostatus_id       Int      @default(1)
-  data                   DateTime @db.DateTime(0)
-  usuario_id             Int
-  processo               String?  @db.VarChar(45)
-  linkpromocional        String?  @db.Text
-  texto                  String?  @db.Text
-  anotacoes              String?  @db.Text
-  exibir_marca_qrcode    Boolean  @default(true)
+  id                      Int      @id @default(autoincrement())
+  produto_id              Int
+  produtomarca_id         Int
+  produtoacabadolinha_id  Int?
+  produtostatus_id        Int      @default(1)
+  data                    DateTime @db.DateTime(0)
+  usuario_id              Int
+  processo                String?  @db.VarChar(45)
+  linkpromocional         String?  @db.Text
+  texto                   String?  @db.Text
+  anotacoes               String?  @db.Text
+  exibir_marca_qrcode     Boolean  @default(true)
+  orgaoregulador          String?  @db.Text
+  regularizacaoprocesso   String?  @db.Text
+  regularizacaoexpediente String?  @db.Text
+  regularizacaotransacao  String?  @db.Text
+  regularizacaovalidade   String?  @db.Text
+  regularizacao           String?  @db.Text
 }
 
 model produtoacabadoexpecificacao {
@@ -2329,12 +2335,6 @@ model produtoversao {
   sales_channels             String?                @db.VarChar(255)
   produtostatus_id           Int?
   lancamento                 DateTime?              @db.Date
-  orgaoregulador             String?                @db.Text
-  regularizacaoprocesso      String?                @db.Text
-  regularizacaoexpediente    String?                @db.Text
-  regularizacaotransacao     String?                @db.Text
-  regularizacaovalidade      String?                @db.Text
-  regularizacao              String?                @db.Text
   regularizado               Int?
   versao                     String?                @db.Text
   estoqueminimo              Decimal?               @default(0.000) @db.Decimal(60, 3)
@@ -2930,6 +2930,13 @@ model plugmarket_customers {
   document          String?             @unique(map: "unique_document") @db.VarChar(20)
   email             String?             @db.VarChar(255)
   phone             String?             @db.VarChar(50)
+  zip_code          String?             @db.VarChar(50)
+  street            String?             @db.VarChar(255)
+  number            String?             @db.VarChar(20)
+  complement        String?             @db.VarChar(255)
+  district          String?             @db.VarChar(100)
+  city              String?             @db.VarChar(100)
+  state             String?             @db.VarChar(50)
   created_at        DateTime            @default(now()) @db.Timestamp(0)
   plugmarket_orders plugmarket_orders[]
 
@@ -2952,27 +2959,29 @@ model plugmarket_order_items {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model plugmarket_orders {
-  id                     Int                      @id @default(autoincrement())
-  tenant_cnpj            String                   @db.VarChar(14)
-  external_id            String                   @unique(map: "uk_external_id") @db.VarChar(100)
-  market_order_id        String?                  @db.VarChar(100)
-  total_amount           Decimal                  @db.Decimal(10, 2)
-  shipping_cost          Decimal?                 @default(0.00) @db.Decimal(10, 2)
-  status                 String                   @db.VarChar(50)
-  invoice_key            String                   @db.Text
-  invoice_xml            String                   @db.Text
-  invoice_number         String                   @db.Text
-  invoice_series         String?                  @db.VarChar(20)
-  invoice_date           DateTime?                @db.DateTime(0)
-  shipping_carrier       String?                  @db.VarChar(100)
-  tracking_number        String?                  @db.VarChar(100)
-  tracking_url           String?                  @db.Text
-  sale_channel_name      String?                  @db.VarChar(50)
+  id                     Int                                     @id @default(autoincrement())
+  tenant_cnpj            String                                  @db.VarChar(14)
+  external_id            String                                  @unique(map: "uk_external_id") @db.VarChar(100)
+  market_order_id        String?                                 @db.VarChar(100)
+  total_amount           Decimal                                 @db.Decimal(10, 2)
+  shipping_cost          Decimal?                                @default(0.00) @db.Decimal(10, 2)
+  status                 String                                  @db.VarChar(50)
+  invoice_key            String                                  @db.Text
+  invoice_xml            String                                  @db.Text
+  invoice_number         String                                  @db.Text
+  invoice_series         String?                                 @db.VarChar(20)
+  invoice_date           DateTime?                               @db.DateTime(0)
+  shipping_carrier       String?                                 @db.VarChar(100)
+  tracking_number        String?                                 @db.VarChar(100)
+  tracking_url           String?                                 @db.Text
+  delivered_at           DateTime?                               @db.DateTime(0)
+  sale_channel_name      String?                                 @db.VarChar(50)
   customer_id            Int
-  created_at_mkt         DateTime?                @db.DateTime(0)
-  imported_at            DateTime                 @default(now()) @db.Timestamp(0)
+  created_at_mkt         DateTime?                               @db.DateTime(0)
+  imported_at            DateTime                                @default(now()) @db.Timestamp(0)
+  has_integration_error  plugmarket_orders_has_integration_error @default(false)
   plugmarket_order_items plugmarket_order_items[]
-  plugmarket_customers   plugmarket_customers     @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "plugmarket_orders_ibfk_1")
+  plugmarket_customers   plugmarket_customers                    @relation(fields: [customer_id], references: [id], onUpdate: Restrict, map: "plugmarket_orders_ibfk_1")
 
   @@index([customer_id], map: "customer_id")
 }
@@ -3021,4 +3030,9 @@ enum ImportSession_status {
   completed
   completed_with_errors
   failed
+}
+
+enum plugmarket_orders_has_integration_error {
+  true
+  false
 }

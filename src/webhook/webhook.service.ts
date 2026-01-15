@@ -5,6 +5,7 @@ import { PrismaClient as MasterClient } from '@prisma/client-master';
 import { TenantService } from 'src/prisma/tenants.service';
 import { Plug4MarketWebhookDto } from './dto/order-notification.dto';
 import { formatCnpj } from 'src/common/utils/cnpj-formatter';
+import { plugmarket_orders_has_integration_error } from '@prisma/client';
 
 const ALLOWED_STATUSES = ["APPROVED", "INVOICED", "SHIPPED", "COMPLETED", "CANCELED"];
 
@@ -38,7 +39,20 @@ export class WebhookService {
       const savedCustomer = await this.persistCustomer(userDatabase, apiOrder.billing, storeCnpj);
       const savedOrder = await this.persistOrder(userDatabase, apiOrder, savedCustomer.id, storeCnpj, mappedData);
 
-      await this.syncOrderItems(userDatabase, savedOrder.id, apiOrder.orderItems);
+      const hasItemsError = await this.syncOrderItems(userDatabase, savedOrder.id, apiOrder.orderItems);
+
+      if (hasItemsError) {
+        await userDatabase.plugmarket_orders.update({
+          where: { id: savedOrder.id },
+          data: { has_integration_error: plugmarket_orders_has_integration_error.true }
+        });
+        this.logger.warn(`Order ${orderId} saved with item association errors.`);
+      } else {
+        await userDatabase.plugmarket_orders.update({
+          where: { id: savedOrder.id },
+          data: { has_integration_error: plugmarket_orders_has_integration_error.false }
+        });
+      }
 
       this.logger.log(`Order ${apiOrder.saleChannelOrderId} synchronized successfully.`);
 
@@ -117,7 +131,14 @@ export class WebhookService {
       update: {
         name: billing.name,
         email: billing.email,
-        phone: billing.phone
+        phone: billing.phone,
+        zip_code: billing.zipCode,
+        street: billing.street,
+        number: billing.streetNumber,
+        complement: billing.streetComplement,
+        district: billing.district,
+        city: billing.city,
+        state: billing.state
       },
       create: {
         tenant_cnpj: storeCnpj,
@@ -125,6 +146,13 @@ export class WebhookService {
         name: billing.name,
         email: billing.email,
         phone: billing.phone,
+        zip_code: billing.zipCode,
+        street: billing.street,
+        number: billing.streetNumber,
+        complement: billing.streetComplement,
+        district: billing.district,
+        city: billing.city,
+        state: billing.state,
         external_id: null
       }
     });
@@ -156,33 +184,35 @@ export class WebhookService {
     });
   }
 
-  private async syncOrderItems(userDatabase: any, orderId: number, orderItems: any[]) {
+  private async syncOrderItems(userDatabase: any, orderId: number, orderItems: any[]): Promise<boolean> {
     await userDatabase.plugmarket_order_items.deleteMany({
       where: { order_id: orderId }
     });
 
+    let hasError = false;
+
     if (orderItems?.length > 0) {
-      // Mapear SKUs para produtoversao_id
       const itemsToInsert = await Promise.all(
         orderItems.map(async (item: any) => {
           let produtoversaoId = null;
-          
+
           try {
-            // Remove o prefixo "SKU-" se existir, pois no banco está sem o prefixo
             const skuSemPrefixo = item.sku.replace(/^SKU-/, '');
-            
+
             const produtoVersao = await userDatabase.produtoversao.findFirst({
               where: { codigo: skuSemPrefixo },
               select: { id: true }
             });
-            
+
             if (produtoVersao) {
               produtoversaoId = produtoVersao.id;
             } else {
               this.logger.warn(`Product not found for SKU: ${item.sku} (searched: ${skuSemPrefixo})`);
+              hasError = true;
             }
           } catch (error) {
             this.logger.error(`Error mapping SKU ${item.sku}: ${error.message}`);
+            hasError = true;
           }
 
           return {
@@ -203,6 +233,8 @@ export class WebhookService {
       const mappedCount = itemsToInsert.filter(item => item.produtoversao_id !== null).length;
       this.logger.log(`Mapped ${mappedCount}/${itemsToInsert.length} products to local inventory`);
     }
+
+    return hasError;
   }
 
   private async markAsIntegrated(externalId: string, internalId: number, token: string) {
