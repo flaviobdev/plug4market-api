@@ -1,5 +1,5 @@
 import { HttpService } from '@nestjs/axios';
-import { Controller, Delete, Get, Post, HttpException, HttpStatus, Injectable, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, HttpException, HttpStatus, Injectable, Param, Query, UseGuards } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { AuthTokenGuard } from 'src/auth/guard/auth-token.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
@@ -15,7 +15,7 @@ import { TypedHeaders } from '../decorators/typed-headers.decorator';
 export class Plug4MarketCatalogService {
   constructor(private readonly http: HttpService, private readonly tenants: TenantService) { }
 
-  async call(method: 'get' | 'delete' | 'post', path: string, tenantName: string, params?: Record<string, any>) {
+  async call(method: 'get' | 'delete' | 'post', path: string, tenantName: string, params?: Record<string, any>, data?: any) {
     const prisma = await this.tenants.getTenantClient(tenantName);
     const config = await prisma.plugmarket_loja_config.findFirst({ where: { active: 1 } });
     if (!config || !config.accessToken) {
@@ -23,7 +23,7 @@ export class Plug4MarketCatalogService {
     }
     try {
       const res = await firstValueFrom(this.http.request({
-        method, url: path, params, headers: { Authorization: `Bearer ${config.accessToken}` },
+        method, url: path, params, data, headers: { Authorization: `Bearer ${config.accessToken}` },
       }));
       return res.data;
     } catch (error: any) {
@@ -91,5 +91,26 @@ export class Plug4MarketOrderCancelController {
   @Post('orders/:orderId/cancel/:saleChannel')
   cancel(@Param('orderId') orderId: string, @Param('saleChannel') ch: string, @TypedHeaders(TenantHeadersDto) h: TenantHeadersDto) {
     return this.svc.call('post', `/orders/${encodeURIComponent(orderId)}/cancel/${encodeURIComponent(ch)}`, h.tenantName);
+  }
+}
+
+/** Imagens e anúncios (Mercado Livre, canal 7): o corpo segue a documentação e é repassado como veio. */
+@UseGuards(AuthTokenGuard, RolesGuard, PlugMarketAuthGuard)
+@Roles(Role.USER)
+@Controller('plug4market')
+export class Plug4MarketAnnouncementsPassController {
+  constructor(private readonly svc: Plug4MarketCatalogService) { }
+
+  @Post('products/announcements')
+  announcements(@Body() body: any, @TypedHeaders(TenantHeadersDto) h: TenantHeadersDto) {
+    return this.svc.call('post', '/products/announcements', h.tenantName, undefined, body);
+  }
+
+  @Post('products/:sku/images')
+  image(@Param('sku') sku: string, @Body() body: any, @TypedHeaders(TenantHeadersDto) h: TenantHeadersDto) {
+    if (!body?.base64Image) throw new HttpException('base64Image é obrigatório.', HttpStatus.BAD_REQUEST);
+    const { base64Image, position } = body;
+    return this.svc.call('post', `/products/${encodeURIComponent(sku)}/images`, h.tenantName, undefined,
+      position === undefined ? { base64Image } : { base64Image, position });
   }
 }
