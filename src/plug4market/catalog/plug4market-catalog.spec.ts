@@ -69,3 +69,18 @@ test('anúncio do Mercado Livre vai para POST /products/announcements sem altera
   await new Plug4MarketAnnouncementsPassController(svc).announcements(body, { tenantName: 't' } as any);
   expect(request.mock.calls[0][0]).toMatchObject({ method: 'post', url: '/products/announcements', data: body });
 });
+
+test('o announcementId devolvido é gravado, e PUT/DELETE de anúncio usam /products/{sku}/announcements', async () => {
+  const { Plug4MarketAnnouncementsPassController } = await import('./plug4market-catalog');
+  const prisma: any = { ...db(), plugmarket_announcements: { upsert: jest.fn(async () => ({})) } };
+  const request = jest.fn((_o?: any) => of({ data: [{ announcementId: 'MLB1', sku: 'X', listingType: 'PREMIUM' }] }));
+  const svc = new Plug4MarketCatalogService({ request } as any, { getTenantClient: async () => prisma } as any);
+  const c = new Plug4MarketAnnouncementsPassController(svc);
+  await c.announcements({ saleChannel: 7, announcements: [{ sku: 'X', productId: '12', listingType: 'PREMIUM' }] }, { tenantName: 't' } as any);
+  expect(prisma.plugmarket_announcements.upsert).toHaveBeenCalledWith(expect.objectContaining({
+    where: { external_id: 'MLB1' }, create: expect.objectContaining({ product_id: 12, sku: 'X', market_type: 'PREMIUM', sale_channel: 7 }) }));
+  await c.updateAnnouncement('X', { announcementId: 'MLB1' }, { tenantName: 't' } as any);
+  await c.deleteAnnouncement('X', { announcementId: 'MLB1' }, { tenantName: 't' } as any);
+  expect(request.mock.calls[1][0]).toMatchObject({ method: 'put', url: '/products/X/announcements', data: { announcementId: 'MLB1' } });
+  expect(request.mock.calls[2][0]).toMatchObject({ method: 'delete', url: '/products/X/announcements' });
+});

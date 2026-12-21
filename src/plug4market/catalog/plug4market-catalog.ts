@@ -1,5 +1,5 @@
 import { HttpService } from '@nestjs/axios';
-import { Body, Controller, Delete, Get, Post, HttpException, HttpStatus, Injectable, Param, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Post, Put, HttpException, HttpStatus, Injectable, Param, Query, UseGuards } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { AuthTokenGuard } from 'src/auth/guard/auth-token.guard';
 import { Roles } from 'src/common/decorators/roles.decorator';
@@ -15,7 +15,7 @@ import { TypedHeaders } from '../decorators/typed-headers.decorator';
 export class Plug4MarketCatalogService {
   constructor(private readonly http: HttpService, private readonly tenants: TenantService) { }
 
-  async call(method: 'get' | 'delete' | 'post', path: string, tenantName: string, params?: Record<string, any>, data?: any) {
+  async call(method: 'get' | 'delete' | 'post' | 'put', path: string, tenantName: string, params?: Record<string, any>, data?: any) {
     const prisma = await this.tenants.getTenantClient(tenantName);
     const config = await prisma.plugmarket_loja_config.findFirst({ where: { active: 1 } });
     if (!config || !config.accessToken) {
@@ -30,6 +30,27 @@ export class Plug4MarketCatalogService {
       if (error.response) throw new HttpException(error.response.data, error.response.status);
       throw error;
     }
+  }
+
+  /** Cria o anúncio no HUB e guarda o announcementId devolvido: PUT/DELETE exigem esse id. */
+  async createAnnouncements(body: any, tenantName: string) {
+    const data = await this.call('post', '/products/announcements', tenantName, undefined, body);
+    const prisma = await this.tenants.getTenantClient(tenantName);
+    const itens = Array.isArray(data) ? data : [];
+    for (const it of itens) {
+      if (!it?.announcementId) continue;
+      const origem = (body?.announcements ?? []).find((a: any) => a.sku === it.sku);
+      await prisma.plugmarket_announcements.upsert({
+        where: { external_id: String(it.announcementId) },
+        update: { market_type: it.listingType ?? origem?.listingType ?? '', status: 'ACTIVE' },
+        create: {
+          product_id: parseInt(origem?.productId, 10) || 0, sku: it.sku ?? origem?.sku ?? '',
+          external_id: String(it.announcementId), market_type: it.listingType ?? origem?.listingType ?? '',
+          sale_channel: body?.saleChannel ?? 7,
+        },
+      });
+    }
+    return data;
   }
 
   async deleteCustomCategory(id: string, tenantName: string) {
@@ -103,7 +124,17 @@ export class Plug4MarketAnnouncementsPassController {
 
   @Post('products/announcements')
   announcements(@Body() body: any, @TypedHeaders(TenantHeadersDto) h: TenantHeadersDto) {
-    return this.svc.call('post', '/products/announcements', h.tenantName, undefined, body);
+    return this.svc.createAnnouncements(body, h.tenantName);
+  }
+
+  @Put('products/:sku/announcements')
+  updateAnnouncement(@Param('sku') sku: string, @Body() body: any, @TypedHeaders(TenantHeadersDto) h: TenantHeadersDto) {
+    return this.svc.call('put', `/products/${encodeURIComponent(sku)}/announcements`, h.tenantName, undefined, body);
+  }
+
+  @Delete('products/:sku/announcements')
+  deleteAnnouncement(@Param('sku') sku: string, @Body() body: any, @TypedHeaders(TenantHeadersDto) h: TenantHeadersDto) {
+    return this.svc.call('delete', `/products/${encodeURIComponent(sku)}/announcements`, h.tenantName, undefined, body);
   }
 
   @Post('products/:sku/images')
