@@ -36,8 +36,6 @@ export class TokenProcessor {
         },
       });
 
-      console.log(config);
-
       if (!config) return;
 
       const lastUpdate = config.updatedAt || config.createdAt || new Date(0);
@@ -47,14 +45,13 @@ export class TokenProcessor {
         this.logger.log(`[${tenantId}] Iniciando renovação de token (Idade: ${diffInHours.toFixed(1)}h)`);
 
         const response = await firstValueFrom(
-          this.httpService.post('https://api.sandbox.plug4market.com.br/auth/refresh', {
+          this.httpService.post('/auth/refresh', {
             refreshToken: config.refreshToken,
           })
         );
 
-        console.log(response);
-
-        const { accessToken, refreshToken: newRefreshToken } = response.data;
+        const { accessToken, refreshToken: newRefreshToken } = response.data ?? {};
+        if (!accessToken || !newRefreshToken) throw new Error('Renovação sem credenciais completas');
 
         await prisma.plugmarket_loja_config.update({
           where: { id: config.id },

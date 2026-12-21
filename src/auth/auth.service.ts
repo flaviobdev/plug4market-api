@@ -195,6 +195,7 @@ export class AuthService {
       const novaLoja = await prisma.plugmarket_loja_config.create({
         data: {
           empresaId: createStoreDto.empresaId,
+          usuario_id: createStoreDto.usuarioId,
           cnpj: data.cnpj,
           plugId: data.storeIdMarketPlace,
           tokenHub: data.tokenHub,

@@ -1,5 +1,5 @@
 // src/modules/plug4market/dtos/create-product.dto.ts
-import { IsString, IsNumber, IsArray, IsOptional, ValidateNested, IsNotEmpty, IsBoolean, IsEnum } from 'class-validator';
+import { Min, IsString, IsNumber, IsArray, IsOptional, ValidateNested, IsNotEmpty, IsBoolean, IsEnum } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class SalesChannelDto {
@@ -8,6 +8,7 @@ export class SalesChannelDto {
 
   @IsNumber()
   @IsOptional()
+  @Min(0.001)
   readonly price: number;
 }
 
@@ -29,9 +30,11 @@ export class CreateProductDto {
   readonly productName: string; // Nome do agrupador
 
   @IsNumber()
+  @Min(0.001)
   readonly price: number; // Preço base
 
   @IsNumber()
+  @Min(0)
   readonly stock: number; // Estoque inicial
 
   @IsString()

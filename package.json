@@ -6,6 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "link-store": "ts-node -r tsconfig-paths/register src/auth/link-store.ts",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
@@ -78,6 +79,7 @@
       "ts"
     ],
     "rootDir": "src",
+    "moduleNameMapper": { "^src/(.*)$": "<rootDir>/$1" },
     "testRegex": ".*\\.spec\\.ts$",
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"

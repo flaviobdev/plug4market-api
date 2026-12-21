@@ -1,3 +1,6 @@
+import { WebhookModule } from '../webhook/webhook.module';
+import { CatalogSync } from './tasks/catalog-sync';
+import { hubHttp } from '../common/http/hub';
 import { Module } from '@nestjs/common';
 import { Plug4MarketProductsService } from './products/plug4market-products.service';
 import { HttpModule } from '@nestjs/axios';
@@ -20,10 +23,10 @@ import { Plug4MarketOrdersService } from './orders/plug4market-orders.service';
 import { Plug4MarketAnnouncementsService } from './announcements/plug4market-announcements.service';
 @Module({
   imports: [
-    HttpModule.register({
-      baseURL: 'https://api.sandbox.plug4market.com.br'
-    }),
+    HttpModule.registerAsync({ useFactory: hubHttp }),
     PrismaModule,
+    WebhookModule,
+    BullModule.registerQueue({ name: 'catalog-sync' }),
     BullModule.registerQueue({
       name: 'token-refresh',
       limiter: {
@@ -39,6 +42,7 @@ import { Plug4MarketAnnouncementsService } from './announcements/plug4market-ann
     Plug4MarketCategoriesService,
     Plug4MarketOrdersService,
     Plug4MarketAnnouncementsService,
+    CatalogSync,
     TokenRefreshTasks,
     TokenProcessor,
     ApiTokenRefreshTasks,
