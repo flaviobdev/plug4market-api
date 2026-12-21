@@ -34,7 +34,7 @@ test('categoria raiz não envia fatherAlternativeId', async () => {
 
 test('excluir categoria chama DELETE /custom-categories/{id} e remove a linha local', async () => {
   const prisma = db();
-  const request = jest.fn(() => of({ data: null }));
+  const request = jest.fn((_o?: any) => of({ data: null }));
   const svc = new Plug4MarketCatalogService({ request } as any, { getTenantClient: async () => prisma } as any);
   await svc.deleteCustomCategory('hub-uuid-1', 't');
   expect(request).toHaveBeenCalledWith(expect.objectContaining({ method: 'delete', url: '/custom-categories/hub-uuid-1' }));
@@ -42,10 +42,30 @@ test('excluir categoria chama DELETE /custom-categories/{id} e remove a linha lo
 });
 
 test('cancelamento e consulta de atributos usam os caminhos da documentação', async () => {
-  const request = jest.fn(() => of({ data: [] }));
+  const request = jest.fn((_o?: any) => of({ data: [] }));
   const svc = new Plug4MarketCatalogService({ request } as any, { getTenantClient: async () => db() } as any);
   await svc.call('post', '/orders/A1/cancel/7', 't');
   await svc.call('get', '/attributes', 't', { type: 'color' });
   expect(request.mock.calls[0][0]).toMatchObject({ method: 'post', url: '/orders/A1/cancel/7' });
   expect(request.mock.calls[1][0]).toMatchObject({ url: '/attributes', params: { type: 'color' } });
+});
+
+test('imagem vai para POST /products/{sku}/images com base64Image e position', async () => {
+  const { Plug4MarketAnnouncementsPassController } = await import('./plug4market-catalog');
+  const request = jest.fn((_o?: any) => of({ data: { ok: 1 } }));
+  const svc = new Plug4MarketCatalogService({ request } as any, { getTenantClient: async () => db() } as any);
+  const ctrl = new Plug4MarketAnnouncementsPassController(svc);
+  await ctrl.image('A/1', { base64Image: 'AAA', position: 0, lixo: 1 }, { tenantName: 't' } as any);
+  expect(request.mock.calls[0][0]).toMatchObject({ method: 'post', url: '/products/A%2F1/images', data: { base64Image: 'AAA', position: 0 } });
+  expect((request.mock.calls[0][0] as any).data.lixo).toBeUndefined();
+  expect(() => ctrl.image('A', {}, { tenantName: 't' } as any)).toThrow('base64Image');
+});
+
+test('anúncio do Mercado Livre vai para POST /products/announcements sem alterar o corpo', async () => {
+  const { Plug4MarketAnnouncementsPassController } = await import('./plug4market-catalog');
+  const request = jest.fn((_o?: any) => of({ data: {} }));
+  const svc = new Plug4MarketCatalogService({ request } as any, { getTenantClient: async () => db() } as any);
+  const body = { saleChannel: 7, announcements: [{ sellerId: 'S', productId: '1', listingType: 'CLASSICO', sku: 'X', description: 'd', productName: 'n' }] };
+  await new Plug4MarketAnnouncementsPassController(svc).announcements(body, { tenantName: 't' } as any);
+  expect(request.mock.calls[0][0]).toMatchObject({ method: 'post', url: '/products/announcements', data: body });
 });
