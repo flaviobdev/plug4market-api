@@ -1,3 +1,4 @@
+import { hubHttp } from '../common/http/hub';
 import { Global, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import jwtConfig from './config/jwt.config';
@@ -13,12 +14,9 @@ import { MasterUserModule } from '../master-user/master-user.module';
 @Global() //nao precisa importar em outros modulos
 @Module({
   imports: [
-    HttpModule.register({
-      baseURL: 'https://api.sandbox.plug4market.com.br'
-    }),
+    HttpModule.registerAsync({ useFactory: hubHttp }),
     ConfigModule.forFeature(jwtConfig),
     JwtModule.registerAsync(jwtConfig.asProvider()),
-    HttpModule,
     PrismaModule,
     MasterUserModule
   ],

@@ -8,7 +8,8 @@ import { SendInvoiceDto } from "./dto/send-invoice.dto";
 import { ShipmentOrderDto } from "./dto/shipment-order.dto";
 import { ConfirmDeliveryDto } from "./dto/confirm-delivery.dto";
 import { AssociateOrderItemsDto } from "./dto/associate-items.dto";
-import { plugmarket_orders_has_integration_error } from "@prisma/client";
+import { resolveSku } from './erp';
+import { WebhookService } from '../../webhook/webhook.service';
 
 @Injectable()
 
@@ -18,6 +19,7 @@ export class Plug4MarketOrdersService {
   constructor(
     private readonly httpService: HttpService,
     private readonly tenantService: TenantService,
+    private readonly webhook: WebhookService,
   ) { }
 
   public async create(createOrderDto: CreateOrderDto, tenantName: string) {
@@ -417,124 +419,37 @@ export class Plug4MarketOrdersService {
       );
     }
 
-    try {
-      const response = await firstValueFrom(
-        this.httpService.post(
-          `/orders/${externalOrderId}/associate-items`,
-          { orderItems: dto.orderItems },
-          {
-            headers: {
-              Authorization: `Bearer ${config.accessToken}`,
-              'Content-Type': 'application/json',
-            },
-          },
-        ),
-      );
-
-      this.logger.log(
-        `Itens enviados para API Plug4Market. Status: ${response.status}`,
-      );
-
-      // Buscar todos os itens do pedido para mapear por index
-      const allItems = await prisma.plugmarket_order_items.findMany({
-        where: { order_id: order.id },
-        orderBy: { id: 'asc' },
-      });
-
-      for (const item of dto.orderItems) {
-        const skuSemPrefixo = item.sku.replace(/^SKU-/, '');
-
-        const produtoVersao = await prisma.produtoversao.findFirst({
-          where: { codigo: skuSemPrefixo },
-          select: { id: true },
-        });
-
-        if (!produtoVersao) {
-          this.logger.warn(
-            `Produto não encontrado para SKU: ${item.sku} (buscado: ${skuSemPrefixo})`,
-          );
-          continue;
-        }
-
-        // Usar o index para identificar qual item atualizar
-        const targetItem = allItems[item.index];
-        if (!targetItem) {
-          this.logger.warn(
-            `Item com index ${item.index} não encontrado`,
-          );
-          continue;
-        }
-
-        await prisma.plugmarket_order_items.update({
-          where: {
-            id: targetItem.id,
-          },
-          data: {
-            produtoversao_id: produtoVersao.id,
-            sku: item.sku,
-          },
-        });
-
-        this.logger.log(
-          `Item index ${item.index} (ID: ${targetItem.id}) associado ao produto ${produtoVersao.id}`,
-        );
-      }
-
-      const remainingErrors = await prisma.plugmarket_order_items.count({
-        where: {
-          order_id: order.id,
-          produtoversao_id: null,
-        },
-      });
-
-      if (remainingErrors === 0) {
-        await prisma.plugmarket_orders.update({
-          where: { id: order.id },
-          data: { has_integration_error: plugmarket_orders_has_integration_error.false },
-        });
-        this.logger.log(
-          `Todos os itens do pedido ${externalOrderId} foram associados. Flag de erro removida.`,
-        );
-      }
-
-      return {
-        success: true,
-        message: 'Itens associados com sucesso',
-        externalOrderId,
-        itemsProcessed: dto.orderItems.length,
-        remainingErrors,
-        apiResponse: response.data,
-      };
-    } catch (error) {
-      this.logger.error(
-        `Erro ao associar itens do pedido ${externalOrderId}: ${error.message}`,
-        error.stack,
-      );
-
-      if (error.response) {
-        const { status, data } = error.response;
-        this.logger.error(
-          `Resposta de erro do Plug4Market: ${JSON.stringify(data)}`,
-        );
-
-        throw new HttpException(
-          {
-            message: 'Erro ao associar itens no marketplace',
-            marketplaceError: data,
-            externalOrderId,
-          },
-          status,
-        );
-      }
-
-      throw new HttpException(
-        {
-          message: 'Erro de comunicação com o marketplace',
-          error: error.message,
-          externalOrderId,
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
+    if (!config.usuario_id || config.cnpj?.replace(/\D/g, '') !== order.tenant_cnpj ||
+        order.status === 'CANCELED') {
+      throw new HttpException('Verifique a loja, o usuário e a situação do pedido.', 409);
     }
+    const items = await prisma.plugmarket_order_items.findMany({
+      where: { order_id: order.id }, orderBy: { id: 'asc' },
+    });
+    const indices = new Set<number>();
+    for (const { index, sku } of dto.orderItems) {
+      if (!Number.isInteger(index) || !items[index] || indices.has(index) ||
+          items[index].produtoversao_id || !await resolveSku(prisma, sku)) {
+        throw new HttpException('Índice inválido ou SKU ausente, duplicado ou já associado.', 422);
+      }
+      indices.add(index);
+    }
+    if (items.some((item, index) => !item.produtoversao_id && !indices.has(index))) {
+      throw new HttpException('Corrija todos os itens pendentes.', 422);
+    }
+    if (indices.size) {
+      await firstValueFrom(this.httpService.post(
+        `/orders/${encodeURIComponent(externalOrderId)}/associate-items`,
+        { orderItems: dto.orderItems },
+        { headers: { Authorization: `Bearer ${config.accessToken}` } },
+      ));
+    }
+    const imported = await this.webhook.syncOrder(prisma, order.tenant_cnpj, config.usuario_id,
+      config.accessToken, externalOrderId);
+    if (!imported) throw new HttpException('Pedido não está disponível para importação.', 409);
+    return {
+      success: true, message: 'Pedido reprocessado.', externalOrderId,
+      itemsProcessed: indices.size, remainingErrors: 0,
+    };
   }
 }

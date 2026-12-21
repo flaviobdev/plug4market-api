@@ -1,3 +1,4 @@
+import { hubHttp } from '../common/http/hub';
 import { Module } from '@nestjs/common';
 import { WebhookController } from './webhook.controller';
 import { WebhookService } from './webhook.service';
@@ -7,10 +8,9 @@ import { HttpModule } from '@nestjs/axios';
 @Module({
   imports: [
     PrismaModule,
-    HttpModule.register({
-      baseURL: 'https://api.sandbox.plug4market.com.br'
-    })],
+    HttpModule.registerAsync({ useFactory: hubHttp })],
   controllers: [WebhookController],
-  providers: [WebhookService]
+  providers: [WebhookService],
+  exports: [WebhookService]
 })
 export class WebhookModule { }

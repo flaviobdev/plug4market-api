@@ -95,7 +95,7 @@ export class ApiTokenProcessor {
             where: { id: store.id },
             data: {
               token_api: newToken,
-              updatedAt: new Date(),
+              // updatedAt registra a renovação do HUB, não a do JWT interno.
             },
           });
 

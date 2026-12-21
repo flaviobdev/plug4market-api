@@ -46,8 +46,8 @@ export class Plug4MarketProductsService {
 
       const data = response.data;
 
-      if (data.error_status) {
-        throw new HttpException(data.error_message, data.error_status);
+      if (data?.error_status) {
+        throw new HttpException(data.error_messages ?? data.error_message, data.error_status);
       }
 
       const success = {
@@ -58,7 +58,7 @@ export class Plug4MarketProductsService {
 
       return success;
     } catch (error) {
-      console.log(error);
+
       this.logger.error(
         'Erro ao criar produto no Plug4Market',
         error?.response?.data || error.message,
@@ -103,7 +103,7 @@ export class Plug4MarketProductsService {
 
       return data;
     } catch (error) {
-      console.log(error);
+
       this.logger.error(
         'Erro ao listar produtos no Plug4Market',
         error?.response?.data || error.message,
@@ -134,7 +134,7 @@ export class Plug4MarketProductsService {
 
     try {
       const response = await firstValueFrom(
-        this.httpService.put(`/products/${skuDto.sku}`, updateProductDto, {
+        this.httpService.put(`/products/${encodeURIComponent(skuDto.sku)}`, updateProductDto, {
           headers: {
             Authorization: `Bearer ${config.accessToken}`,
           },
@@ -145,8 +145,8 @@ export class Plug4MarketProductsService {
 
       const data = response.data;
 
-      if (data.error_status) {
-        throw new HttpException(data.error_message, data.error_status);
+      if (data?.error_status) {
+        throw new HttpException(data.error_messages ?? data.error_message, data.error_status);
       }
 
       const success = {
@@ -157,7 +157,7 @@ export class Plug4MarketProductsService {
 
       return success;
     } catch (error) {
-      console.log(error);
+
       this.logger.error(
         'Erro ao atualizar produto no Plug4Market',
         error?.response?.data || error.message,
@@ -188,7 +188,7 @@ export class Plug4MarketProductsService {
 
     try {
       const response = await firstValueFrom(
-        this.httpService.delete(`/products/${skuDto.sku}`, {
+        this.httpService.delete(`/products/${encodeURIComponent(skuDto.sku)}`, {
           headers: {
             Authorization: `Bearer ${config.accessToken}`,
           },
@@ -202,7 +202,7 @@ export class Plug4MarketProductsService {
 
       return data;
     } catch (error) {
-      console.log(error);
+
       this.logger.error(
         'Erro ao excluir produto no Plug4Market',
         error?.response?.data || error.message,

@@ -16,11 +16,14 @@ export class PlugMarketAuthGuard implements CanActivate {
 
     const prisma = await this.tenantService.getTenantClient(tenantName);
 
-    const config = await prisma.plugmarket_loja_config.findFirst({
+    const stores = await prisma.plugmarket_loja_config.findMany({
+      take: 2,
       where: { active: 1 }
     });
 
-    if (!config || !config.accessToken) {
+    const config = stores[0];
+    if (stores.length !== 1 || !config?.accessToken || !config.token_api ||
+        request.headers.authorization !== 'Bearer ' + config.token_api) {
       throw new HttpException(`Loja ${tenantName} não integrada ou token inválido.`, HttpStatus.UNAUTHORIZED);
     }
 
