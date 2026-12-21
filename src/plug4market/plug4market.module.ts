@@ -4,6 +4,7 @@ import { WebhookModule } from '../webhook/webhook.module';
 import { CatalogSync } from './tasks/catalog-sync';
 import { hubHttp } from '../common/http/hub';
 import { Module } from '@nestjs/common';
+import { Plug4MarketCatalogService, Plug4MarketCatalogController, Plug4MarketOrderCancelController } from './catalog/plug4market-catalog';
 import { Plug4MarketProductsService } from './products/plug4market-products.service';
 import { HttpModule } from '@nestjs/axios';
 import { Plug4MarketCategoriesController } from './categories/plug4market-categories.controller';
@@ -45,6 +46,7 @@ import { Plug4MarketAnnouncementsService } from './announcements/plug4market-ann
     Plug4MarketCategoriesService,
     Plug4MarketOrdersService,
     Plug4MarketAnnouncementsService,
+    Plug4MarketCatalogService,
     CatalogSync,
     StoreAdmin,
     TokenRefreshTasks,
@@ -62,6 +64,8 @@ import { Plug4MarketAnnouncementsService } from './announcements/plug4market-ann
     Plug4MarketCategoriesController, 
     Plug4MarketProductsController, 
     Plug4MarketOrdersController,
+    Plug4MarketCatalogController,
+    Plug4MarketOrderCancelController,
   ],
   exports: [Plug4MarketProductsService, Plug4MarketCategoriesService, Plug4MarketOrdersService],
 })

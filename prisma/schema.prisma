@@ -2889,6 +2889,7 @@ model ImportSession {
 model PlugMarketCategory {
   id                           Int                            @id @default(autoincrement())
   name                         String                         @db.VarChar(255)
+  uuid_category                String                         @default("") @db.VarChar(255)
   parent_id                    Int?
   plug4market_synced           Boolean?                       @default(false)
   created_at                   DateTime                       @default(now()) @db.Timestamp(0)

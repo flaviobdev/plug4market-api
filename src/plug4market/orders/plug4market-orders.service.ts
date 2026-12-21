@@ -24,6 +24,9 @@ export class Plug4MarketOrdersService {
 
   public async create(createOrderDto: CreateOrderDto, tenantName: string) {
     this.logger.log('Iniciando criação de pedido no Plug4Market');
+    if (process.env.PLUG4MARKET_ENV === 'production') {
+      throw new HttpException('Criação de pedido de teste só existe no sandbox.', HttpStatus.FORBIDDEN);
+    }
 
     const prisma = await this.tenantService.getTenantClient(tenantName);
 
