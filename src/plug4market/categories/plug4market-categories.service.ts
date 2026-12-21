@@ -55,8 +55,8 @@ export class Plug4MarketCategoriesService {
 
       const apiPayload = {
         name: createCustomCategoryDto.name,
-        parent_id: createCustomCategoryDto.fatherAlternativeId ? parseInt(createCustomCategoryDto.fatherAlternativeId) : null,
         alternativeId: savedCategory.id.toString(),
+        ...(createCustomCategoryDto.fatherAlternativeId ? { fatherAlternativeId: createCustomCategoryDto.fatherAlternativeId } : {}),
       }
 
       try {
@@ -73,7 +73,7 @@ export class Plug4MarketCategoriesService {
 
           await prisma.plugMarketCategory.update({
             where: { id: savedCategory.id },
-            data: { plug4market_synced: true },
+            data: { plug4market_synced: true, uuid_category: response.data?.id ?? '' },
           });
 
           return {
