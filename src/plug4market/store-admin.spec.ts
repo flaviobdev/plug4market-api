@@ -106,3 +106,24 @@ test('login aguarda a validação da senha antes de emitir o token', async () =>
   await expect(auth.loginAdmin({ email: 'a@example.org', password: 'incorreta' })).rejects.toThrow('Senha incorreta');
   expect(jwt.signAsync).not.toHaveBeenCalled();
 });
+
+test('configuração independente, pausa persistente e reativação da loja', async () => {
+  const { run, service, stores, http } = fixture();
+  await run('link');
+  expect(await run('status')).toMatchObject({ active: true, syncStock: false, syncPrice: false });
+  await expect(run('settings')).rejects.toMatchObject({ status: 400 });
+  const saved = stores[0].updatedAt;
+  const preferences = { active: false, syncStock: true, syncPrice: false };
+  await service.run('loja', cnpj, 'settings', undefined, preferences);
+  expect(await run('status')).toMatchObject({ ...preferences, ready: false });
+  expect(stores[0].updatedAt).toBe(saved);
+  await expect(run('sync')).rejects.toMatchObject({ status: 409 });
+  await run('renew');
+  expect(await run('status')).toMatchObject(preferences);
+  preferences.active = true;
+  http.get.mockImplementationOnce(() => throwError(() => new Error('falha')));
+  await expect(service.run('loja', cnpj, 'settings', undefined, preferences)).rejects.toMatchObject({ status: 502 });
+  expect(stores[0].active).toBe(0);
+  await service.run('loja', cnpj, 'settings', undefined, preferences);
+  expect(await run('status')).toMatchObject({ ...preferences, ready: true });
+});

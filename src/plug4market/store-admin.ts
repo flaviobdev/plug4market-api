@@ -10,6 +10,8 @@ import { Role } from '../common/enums/role.enum';
 import { TenantService } from '../prisma/tenants.service';
 import { CatalogSync } from './tasks/catalog-sync';
 
+type Preferences = { active?: boolean; syncStock?: boolean; syncPrice?: boolean };
+
 const clean = (v?: string | null) => v?.trim() ?? '';
 const digits = (v?: string | null) => clean(v).replace(/[.\/()\s-]/g, '');
 
@@ -23,8 +25,8 @@ export class StoreAdmin {
     @InjectQueue('catalog-sync') private readonly queue: Queue,
   ) {}
 
-  async run(tenant: string, cnpj: string, action: string, user?: number) {
-    if (!['status', 'create', 'link', 'test', 'renew', 'sync'].includes(action)) {
+  async run(tenant: string, cnpj: string, action: string, user?: number, preferences: Preferences = {}) {
+    if (!['status', 'create', 'link', 'test', 'renew', 'sync', 'settings'].includes(action)) {
       throw new BadRequestException('Ação inválida.');
     }
     const owner = await this.tenants.storeOwner(tenant);
@@ -32,7 +34,7 @@ export class StoreAdmin {
       throw new BadRequestException('O CNPJ não corresponde ao cliente selecionado.');
     }
     if (action === 'status' || action === 'test' || action === 'sync') {
-      return this.execute(tenant, cnpj, owner, action, user);
+      return this.execute(tenant, cnpj, owner, action, user, preferences);
     }
     const key = 'plug:store:' + cnpj;
     const lock = randomUUID();
@@ -41,14 +43,14 @@ export class StoreAdmin {
       throw new ConflictException('Já há uma operação em andamento para esta loja.');
     }
     try {
-      return await this.execute(tenant, cnpj, owner, action, user);
+      return await this.execute(tenant, cnpj, owner, action, user, preferences);
     } finally {
       await redis.eval("if redis.call('get',KEYS[1])==ARGV[1] then return redis.call('del',KEYS[1]) end", 1, key, lock);
     }
   }
 
   private async execute(tenant: string, cnpj: string, owner: Awaited<ReturnType<TenantService['storeOwner']>>,
-                        action: string, user?: number) {
+                        action: string, user?: number, preferences: Preferences = {}) {
     const db = await this.tenants.getTenantClient(tenant);
     const profile = await db.perfil.findUnique({
       where: { cnpj }, select: { id: true, nome: true, nomefantasia: true, ie: true, rua: true,
@@ -86,8 +88,28 @@ export class StoreAdmin {
     const ready = !!(store?.active && store.accessToken && store.refreshToken && store.token_api &&
       store.empresaId === profile.id && users.some(u => u.id === store.usuario_id));
     if (action === 'status') {
-      return { linked: !!store, ready, user: store?.usuario_id, users, missing, payload,
+      return { linked: !!store, ready, active: store?.active === 1, syncStock: !!store?.sync_stock,
+        syncPrice: !!store?.sync_price, user: store?.usuario_id, users, missing, payload,
         environment: process.env.PLUG4MARKET_ENV ?? 'sandbox' };
+    }
+    if (action === 'settings') {
+      const { active, syncStock, syncPrice } = preferences;
+      if (!store || typeof active !== 'boolean' || typeof syncStock !== 'boolean' || typeof syncPrice !== 'boolean') {
+        throw new BadRequestException('Vincule a loja e informe as três opções de integração.');
+      }
+      if (active && !ready) {
+        if (!store.accessToken || !store.refreshToken || !store.token_api ||
+            store.empresaId !== profile.id || !users.some(u => u.id === store.usuario_id)) {
+          throw new ConflictException('Renove o vínculo com um usuário ativo antes de habilitar a integração.');
+        }
+        await this.check(store.accessToken);
+      }
+      // updatedAt belongs to the access token rotation, not to catalog preferences.
+      await db.plugmarket_loja_config.update({
+        where: { id: store.id },
+        data: { active: active ? 1 : 0, sync_stock: syncStock, sync_price: syncPrice },
+      });
+      return { message: active ? 'Preferências de integração salvas.' : 'Integração pausada. Preferências preservadas.' };
     }
     if (action === 'test' || action === 'sync') {
       if (!ready || !store?.accessToken) throw new ConflictException('Atualize o vínculo da loja.');
@@ -133,16 +155,16 @@ export class StoreAdmin {
       ));
       if (!data?.accessToken || !data.refreshToken) throw new Error();
       await this.check(data.accessToken);
-      const record = { cnpj, empresaId: profile.id, usuario_id: user, active: 1, token_api,
+      const record = { cnpj, empresaId: profile.id, usuario_id: user, active: store ? store.active : 1, token_api,
         accessToken: data.accessToken, refreshToken: data.refreshToken, plugId, tokenHub, updatedAt: new Date() };
       if (store) await db.plugmarket_loja_config.update({ where: { id: store.id }, data: record });
-      else await db.plugmarket_loja_config.create({ data: record });
+      else await db.plugmarket_loja_config.create({ data: { ...record, sync_stock: false, sync_price: false } });
     } catch {
       throw new BadGatewayException(action === 'create'
         ? 'Loja criada no HUB. Confira o acesso no painel e use Vincular loja existente para concluir.'
         : 'Vínculo não concluído. Confira a loja, a autorização da software house e a configuração local.');
     }
-    return { message: 'Loja vinculada e catálogo acessível.', plugId };
+    return { message: store && !store.active ? 'Credenciais renovadas. A integração continua pausada.' : 'Loja vinculada e catálogo acessível.', plugId };
   }
 
   private async check(token: string) {

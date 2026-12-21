@@ -6,6 +6,7 @@
   "private": true,
   "license": "UNLICENSED",
   "scripts": {
+    "migrate:catalog": "ts-node -r tsconfig-paths/register src/prisma/migrate-catalog.ts",
     "link-store": "ts-node -r tsconfig-paths/register src/auth/link-store.ts",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",

@@ -21,13 +21,28 @@ Na API, configure o CNPJ da software house em PLUG4MARKET_CNPJ_SOFTWARE_HOUSE, a
 1. Confira o ambiente e selecione o operador ativo da empresa, responsável pelo envio de produtos e pela integração de pedidos.
 2. Para uma nova loja, confira razão social, nome fantasia, inscrição estadual e endereço no perfil da empresa, além de responsável, e-mail e telefone no cadastro de Clientes. Salve as alterações antes de consultar a aba. Use Criar loja Plug4Market somente para um novo CNPJ e e-mail único.
 3. Para uma loja já cadastrada no painel, escolha Vincular loja existente. O servidor obtém os tokens pelo CNPJ da empresa e da software house e testa o catálogo. Se a criação externa funcionou e a gravação local falhou, use o vínculo para recuperar a loja.
-4. Testar conexão consulta o catálogo. Renovar credenciais e salvar vínculo gera um novo par de tokens, atualiza o operador e reativa a integração. Sincronizar preço e estoque solicita uma execução pela fila, independente do agendamento. Apenas produtos enviados são atualizados. Consulte o HUB ao terminar.
+4. Testar conexão consulta o catálogo. Renovar credenciais e salvar vínculo gera um novo par de tokens, atualiza o operador e mantém a situação ativa ou pausada. Sincronizar preço e estoque solicita uma execução pela fila, independente do agendamento. Apenas produtos enviados são atualizados. Consulte o HUB ao terminar.
 
 O comando link-store é uma ferramenta administrativa alternativa. Não é necessário na operação pela aba.
 
 ## Operação
 
-Aponte API_PLUG4MARKET no ERP para a raiz da API intermediária. Configure POST /webhook por HTTPS na software house, WEBHOOK_ID e PLUG4MARKET_CNPJ_SOFTWARE_HOUSE. Verifique a URL existente antes de alterá-la, pois é compartilhada entre lojas. Confira as permissões do operador. O ERP envia produtos individualmente. Para sincronizar preço base e saldo de produtos enviados, habilite PLUG4MARKET_SYNC_TENANTS com os nomes pastadados separados por vírgulas após validar os saldos. O ciclo é de 15 minutos, com cache de até 24 horas. Deixe vazio para desativar.
+Aponte API_PLUG4MARKET no ERP para a raiz da API intermediária. Configure POST /webhook por HTTPS na software house, WEBHOOK_ID e PLUG4MARKET_CNPJ_SOFTWARE_HOUSE. Verifique a URL existente antes de alterá-la, pois é compartilhada entre lojas. Confira as permissões do operador. O ERP envia produtos individualmente. A aba Plug4Market salva a configuração por empresa em plugmarket_loja_config. A integração ativa permite pedidos e envios manuais. Ao desativá-la, o ERP interrompe o recebimento dos pedidos e os envios, mantendo as preferências. O canal de venda continua operando. Antes de reativar, confira a validade das credenciais e concilie os pedidos do período.
+
+Use Salvar preferências para escolher sincronização de preço de venda, estoque, ambos ou nenhum. Por padrão, os dois envios automáticos começam desligados nas lojas novas. A cada 15 minutos a fila consulta as configurações das empresas ativas, com até quatro tarefas simultâneas por processo e páginas de 100 produtos enviados. Saldo zero pode ser enviado. Valores inalterados ficam em cache por até 24 horas. O botão manual continua enviando os dois campos na loja ativa, mesmo sem agendamento.
+
+## Atualização das bases existentes
+
+Antes de iniciar a nova API, gere os dois clientes Prisma conforme as instruções acima. Com as variáveis de conexão configuradas, mantenha a lista anterior PLUG4MARKET_SYNC_TENANTS apenas para a primeira migração de cada ambiente. Faça backup e execute com uma conta habilitada para ALTER e UPDATE.
+
+```sh
+npm run migrate:catalog
+npm run migrate:catalog -- --apply
+```
+
+O primeiro comando lista a situação sem gravar. O segundo percorre as bases cadastradas em sequência, adiciona sync_stock e sync_price quando ausentes e preenche somente valores nulos. Para lojas ativas da lista antiga, os dois passam a 1. Para as demais, 0. Bases sem módulo são ignoradas. Falhas são listadas e resultam em código de saída diferente de zero. Corrija as falhas e repita antes de implantar. A migração preserva opções já gravadas.
+
+Remova a lista antiga após a migração. Publique a API e depois o ERP. Não é preciso reiniciar o serviço para alterar opções na tela. Novas bases devem usar o schema atualizado. O script também pode ser compilado e executado com node dist/prisma/migrate-catalog.js --apply.
 
 A importação usa o status da consulta ao HUB. Pedidos ainda não aprovados ficam fora da gestão. Confira pendências de SKU, totais e cancelamentos na gestão do ERP. A aprovação não movimenta estoque automaticamente. Faça a separação no ERP. Revise cancelamentos antes de estornar estoque ou notas. Confirme a disponibilidade no canal, pois a publicação é assíncrona.
 

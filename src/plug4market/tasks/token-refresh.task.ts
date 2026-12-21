@@ -26,6 +26,9 @@ export class TokenRefreshTasks {
           'refresh-job',
           { tenantId },
           {
+            jobId: 'token-' + tenantId,
+            removeOnComplete: true,
+            removeOnFail: true,
             attempts: 3, // Se falhar por erro de rede, tenta 3 vezes
             backoff: 5000 // Espera 5 segundos entre tentativas
           }

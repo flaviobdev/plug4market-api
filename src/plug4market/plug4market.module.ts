@@ -32,8 +32,9 @@ import { Plug4MarketAnnouncementsService } from './announcements/plug4market-ann
     BullModule.registerQueue({
       name: 'token-refresh',
       limiter: {
-        max: 5,         // No máximo 5 processos
-        duration: 60000 // A cada 1 minuto (60.000 ms)
+        // Two local token checks per tenant every ten minutes.
+        max: 1,
+        duration: 1000
       },
 
     }),

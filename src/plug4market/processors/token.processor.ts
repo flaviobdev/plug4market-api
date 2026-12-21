@@ -21,51 +21,46 @@ export class TokenProcessor {
     const { tenantId } = job.data;
 
     try {
-      const isConnected = await this.tenantService.testConnection(tenantId);
-      if (!isConnected) {
-        this.logger.warn(`[${tenantId}] Falha na conexão com o MySQL. Pulando...`);
-        return;
-      }
+      await this.tenantService.withWorkerClient(tenantId, async prisma => {
 
-      const prisma = await this.tenantService.getTenantClient(tenantId);
-
-      const config = await prisma.plugmarket_loja_config.findFirst({
-        where: {
-          active: 1,
-          refreshToken: { not: null },
-        },
-      });
-
-      if (!config) return;
-
-      const lastUpdate = config.updatedAt || config.createdAt || new Date(0);
-      const diffInHours = (new Date().getTime() - lastUpdate.getTime()) / (1000 * 60 * 60);
-
-      if (diffInHours >= 23) {
-        this.logger.log(`[${tenantId}] Iniciando renovação de token (Idade: ${diffInHours.toFixed(1)}h)`);
-
-        const response = await firstValueFrom(
-          this.httpService.post('/auth/refresh', {
-            refreshToken: config.refreshToken,
-          })
-        );
-
-        const { accessToken, refreshToken: newRefreshToken } = response.data ?? {};
-        if (!accessToken || !newRefreshToken) throw new Error('Renovação sem credenciais completas');
-
-        await prisma.plugmarket_loja_config.update({
-          where: { id: config.id },
-          data: {
-            accessToken,
-            refreshToken: newRefreshToken,
-            updatedAt: new Date(),
+        const config = await prisma.plugmarket_loja_config.findFirst({
+          where: {
+            active: 1,
+            refreshToken: { not: null },
           },
         });
 
-        this.logger.log(`[${tenantId}] Token renovado com sucesso.`);
-      } else {
-        this.logger.debug(`[${tenantId}] Token ainda é válido (${diffInHours.toFixed(1)}h).`);
-      }
+        if (!config) return;
+
+        const lastUpdate = config.updatedAt || config.createdAt || new Date(0);
+        const diffInHours = (new Date().getTime() - lastUpdate.getTime()) / (1000 * 60 * 60);
+
+        if (diffInHours >= 23) {
+          this.logger.log(`[${tenantId}] Iniciando renovação de token (Idade: ${diffInHours.toFixed(1)}h)`);
+
+          const response = await firstValueFrom(
+            this.httpService.post('/auth/refresh', {
+              refreshToken: config.refreshToken,
+            })
+          );
+
+          const { accessToken, refreshToken: newRefreshToken } = response.data ?? {};
+          if (!accessToken || !newRefreshToken) throw new Error('Renovação sem credenciais completas');
+
+          await prisma.plugmarket_loja_config.update({
+            where: { id: config.id },
+            data: {
+              accessToken,
+              refreshToken: newRefreshToken,
+              updatedAt: new Date(),
+            },
+          });
+
+          this.logger.log(`[${tenantId}] Token renovado com sucesso.`);
+        } else {
+          this.logger.debug(`[${tenantId}] Token ainda é válido (${diffInHours.toFixed(1)}h).`);
+        }
+      });
     } catch (error) {
       this.logger.error(`[${tenantId}] Erro no processamento: ${error.message}`);
       throw error;

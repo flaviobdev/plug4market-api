@@ -132,11 +132,15 @@ export class Plug4MarketProductsService {
       throw new HttpException(`Loja ${tenantName} não está integrada ou token inválido.`, HttpStatus.UNAUTHORIZED);
     }
 
+    return this.updateWithToken(updateProductDto, skuDto, config.accessToken);
+  }
+
+  async updateWithToken(updateProductDto: UpdateProductDto, skuDto: SkuDto, token: string) {
     try {
       const response = await firstValueFrom(
         this.httpService.put(`/products/${encodeURIComponent(skuDto.sku)}`, updateProductDto, {
           headers: {
-            Authorization: `Bearer ${config.accessToken}`,
+            Authorization: `Bearer ${token}`,
           },
         }),
       );
