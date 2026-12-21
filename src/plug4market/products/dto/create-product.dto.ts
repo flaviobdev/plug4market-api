@@ -44,6 +44,22 @@ export class CreateProductDto {
   @IsNumber()
   readonly weight: number;
 
+  @IsOptional()
+  @IsNumber()
+  readonly packageWeight: number;
+
+  @IsOptional()
+  @IsNumber()
+  readonly packageWidth: number;
+
+  @IsOptional()
+  @IsNumber()
+  readonly packageHeight: number;
+
+  @IsOptional()
+  @IsNumber()
+  readonly packageLength: number;
+
   @IsNumber()
   readonly width: number;
 
