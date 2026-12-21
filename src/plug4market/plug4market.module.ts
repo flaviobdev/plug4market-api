@@ -1,3 +1,5 @@
+import { AuthController } from '../auth/auth.controller';
+import { StoreAdmin } from './store-admin';
 import { WebhookModule } from '../webhook/webhook.module';
 import { CatalogSync } from './tasks/catalog-sync';
 import { hubHttp } from '../common/http/hub';
@@ -43,6 +45,7 @@ import { Plug4MarketAnnouncementsService } from './announcements/plug4market-ann
     Plug4MarketOrdersService,
     Plug4MarketAnnouncementsService,
     CatalogSync,
+    StoreAdmin,
     TokenRefreshTasks,
     TokenProcessor,
     ApiTokenRefreshTasks,
@@ -54,6 +57,7 @@ import { Plug4MarketAnnouncementsService } from './announcements/plug4market-ann
     }
   ],
   controllers: [
+    AuthController,
     Plug4MarketCategoriesController, 
     Plug4MarketProductsController, 
     Plug4MarketOrdersController,

@@ -1,24 +1,40 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
-import { TypedHeaders } from 'src/plug4market/decorators/typed-headers.decorator';
-import { CreateStoreDto } from 'src/auth/dto/create-store.dto';
-import { TenantHeadersDto } from 'src/common/dto/headers.dto';
-import { AuthService } from './auth.service';
+import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { TypedHeaders } from '../plug4market/decorators/typed-headers.decorator';
+import { TenantHeadersDto } from '../common/dto/headers.dto';
 import { AuthTokenGuard } from './guard/auth-token.guard';
-import { Roles } from 'src/common/decorators/roles.decorator';
-import { RolesGuard } from 'src/common/guards/roles.guard';
-import { Role } from 'src/common/enums/role.enum';
+import { Roles } from '../common/decorators/roles.decorator';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Role } from '../common/enums/role.enum';
+import { StoreAdmin } from '../plug4market/store-admin';
 
+class StoreRequest {
+  @Matches(/^\d{14}$/)
+  cnpj: string;
 
-@Controller('auth')
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  usuarioId?: number;
+
+  @IsOptional()
+  @IsString()
+  action?: string;
+}
+
+@UseGuards(AuthTokenGuard, RolesGuard)
+@Roles(Role.SUPER_ADMIN)
+@Controller('auth/plug4market')
 export class AuthController {
-  constructor(
-    private readonly authService: AuthService
-  ) { }
+  constructor(private readonly stores: StoreAdmin) {}
 
-  @UseGuards(AuthTokenGuard, RolesGuard)
-  @Roles(Role.SUPER_ADMIN)
-  @Post('plug4market/create-store')
-  async createStore(@Body() createStoreDto: CreateStoreDto, @TypedHeaders(TenantHeadersDto) headers: TenantHeadersDto) {
-    return this.authService.createNewStore(createStoreDto, headers.tenantName);
+  @Post('create-store')
+  create(@Body() body: StoreRequest, @TypedHeaders(TenantHeadersDto) headers: TenantHeadersDto) {
+    return this.stores.run(headers.tenantName, body.cnpj, 'create', body.usuarioId);
+  }
+
+  @Post('store')
+  manage(@Body() body: StoreRequest, @TypedHeaders(TenantHeadersDto) headers: TenantHeadersDto) {
+    return this.stores.run(headers.tenantName, body.cnpj, body.action ?? '', body.usuarioId);
   }
 }

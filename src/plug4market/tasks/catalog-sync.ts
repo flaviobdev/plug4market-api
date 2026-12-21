@@ -34,10 +34,16 @@ export class CatalogSync {
     }
   }
 
+  async manual(tenant: string) {
+    await this.queue.add('publish', { tenant, manual: true }, {
+      jobId: 'manual-' + tenant, removeOnComplete: true, removeOnFail: true,
+    });
+  }
+
   @Process('publish')
-  async publish(job: Job<{ tenant: string }>) {
+  async publish(job: Job<{ tenant: string; manual?: boolean }>) {
     const { tenant } = job.data;
-    if (!this.enabled().includes(tenant)) return;
+    if (!job.data.manual && !this.enabled().includes(tenant)) return;
     const db = await this.tenants.getTenantClient(tenant);
     const stores = await db.plugmarket_loja_config.findMany({ where: { active: 1 }, take: 2 });
     if (stores.length !== 1 || !stores[0].accessToken) throw new Error('Verifique a loja ativa.');
@@ -59,7 +65,7 @@ export class CatalogSync {
       const stock = Math.floor(Number(balance._sum.quantidade ?? 0));
       const key = [hubHttp().baseURL, tenant, stores[0].id, row.id, sku].join(':');
       const value = JSON.stringify({ price, stock });
-      if (await this.queue.client.get(key) === value) continue;
+      if (!job.data.manual && await this.queue.client.get(key) === value) continue;
       try {
         await this.products.update({ productId: String(row.id), price, stock }, { sku }, tenant);
         await this.queue.client.set(key, value, 'EX', 86400);
