@@ -21,6 +21,15 @@ export class TenantService implements OnModuleInit, OnModuleDestroy {
     await this.masterClient.$connect();
   }
 
+  async storeOwner(tenant: string) {
+    const rows = await this.masterClient.cliente.findMany({
+      where: { pastadados: tenant }, take: 2,
+      select: { cnpj: true, status_id: true, responsavel: true, email: true, celular: true, telefone: true },
+    });
+    if (rows.length !== 1 || rows[0].status_id !== 1) throw new NotFoundException('Confira a base e o cliente ativo.');
+    return rows[0];
+  }
+
   async getTenantClient(tenantSlug: string): Promise<TenantClient> {
     if (this.clients.has(tenantSlug)) {
       return this.clients.get(tenantSlug)!;
