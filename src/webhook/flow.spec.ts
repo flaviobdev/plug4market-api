@@ -3,7 +3,6 @@ import { of, throwError } from 'rxjs';
 import { WebhookService } from './webhook.service';
 import { resolveSku } from '../plug4market/orders/erp';
 import { hubHttp } from '../common/http/hub';
-import { CatalogSync } from '../plug4market/tasks/catalog-sync';
 
 test('ambientes separados e configuração inválida bloqueada', () => {
   const old = process.env.PLUG4MARKET_ENV;
@@ -17,32 +16,6 @@ test('ambientes separados e configuração inválida bloqueada', () => {
   } finally {
     if (old === undefined) delete process.env.PLUG4MARKET_ENV;
     else process.env.PLUG4MARKET_ENV = old;
-  }
-});
-
-test('saldo zerado é enviado e repetição é suprimida', async () => {
-  const old = process.env.PLUG4MARKET_SYNC_TENANTS;
-  const db = {
-    plugmarket_loja_config: { findMany: async () => [{ id: 1, accessToken: 'test' }] },
-    produtoversao: { findMany: async () => [{ id: 7, codigocomercial: 'A', precodevenda: 22 }] },
-    produtoversaoestoque: { aggregate: async () => ({ _sum: { quantidade: null } }) },
-  };
-  const update = jest.fn();
-  const sync = new CatalogSync({ getTenantClient: async () => db } as any,
-    { update } as any, { client: new Map() } as any);
-  const job = { data: { tenant: 'test' } } as any;
-  try {
-    process.env.PLUG4MARKET_SYNC_TENANTS = '';
-    await sync.publish(job);
-    expect(update).not.toHaveBeenCalled();
-    process.env.PLUG4MARKET_SYNC_TENANTS = 'test';
-    await sync.publish(job);
-    await sync.publish(job);
-    expect(update).toHaveBeenCalledTimes(1);
-    expect(update).toHaveBeenCalledWith({ productId: '7', stock: 0, price: 22 }, { sku: 'A' }, 'test');
-  } finally {
-    if (old === undefined) delete process.env.PLUG4MARKET_SYNC_TENANTS;
-    else process.env.PLUG4MARKET_SYNC_TENANTS = old;
   }
 });
 

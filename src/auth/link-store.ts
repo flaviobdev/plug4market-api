@@ -43,7 +43,7 @@ async function link() {
         await tx.plugmarket_loja_config.update({ where: { id: stores[0].id }, data });
       } else {
         if (process.env.LINK_CONFIG_ID) throw new Error('Vínculo ausente');
-        await tx.plugmarket_loja_config.create({ data });
+        await tx.plugmarket_loja_config.create({ data: { ...data, sync_stock: false, sync_price: false } });
       }
     }, { isolationLevel: 'Serializable' });
     console.log('Loja vinculada no ERP. Valide as credenciais em homologação.');

@@ -59,10 +59,32 @@ export class TenantService implements OnModuleInit, OnModuleDestroy {
     return client;
   }
 
-  async getAllActiveTenantIds(): Promise<string[]> {
+  // Workers use a short-lived, single-connection pool instead of populating the HTTP cache.
+  async withWorkerClient<T>(tenant: string, work: (db: TenantClient) => Promise<T>, includeInactive = false) {
+    const entries = await this.masterClient.cliente.findMany({
+      where: { pastadados: tenant }, select: { status_id: true, bancodedados: true }, take: 2,
+    });
+    const entry = entries[0];
+    if (!tenant || entries.length !== 1 || !entry?.bancodedados || (!includeInactive && entry.status_id !== 1)) {
+      throw new NotFoundException('Base de cliente inválida ou inativa.');
+    }
+    const { DB_USER, DB_PASS, DB_HOST, DB_PORT } = process.env;
+    const url = new URL(`mysql://${DB_HOST}:${DB_PORT}/${entry.bancodedados}`);
+    url.username = DB_USER ?? '';
+    url.password = DB_PASS ?? '';
+    url.searchParams.set('connection_limit', '1');
+    const db = new TenantClient({ datasourceUrl: url.toString() });
+    try {
+      return await work(db);
+    } finally {
+      await db.$disconnect();
+    }
+  }
+
+  async getAllActiveTenantIds(includeInactive = false): Promise<string[]> {
     const tenants = await this.masterClient.cliente.findMany({
       where: {
-        status_id: 1,
+        status_id: includeInactive ? undefined : 1,
         pastadados: { not: null }
       },
       select: {
@@ -70,7 +92,7 @@ export class TenantService implements OnModuleInit, OnModuleDestroy {
       }
     });
 
-    return tenants.map(t => t.pastadados as string);
+    return [...new Set(tenants.map(t => t.pastadados as string).filter(Boolean))];
   }
 
   async testConnection(tenantSlug: string): Promise<boolean> {

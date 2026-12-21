@@ -1,5 +1,5 @@
 import { Body, Controller, Post, UseGuards } from '@nestjs/common';
-import { IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { TypedHeaders } from '../plug4market/decorators/typed-headers.decorator';
 import { TenantHeadersDto } from '../common/dto/headers.dto';
 import { AuthTokenGuard } from './guard/auth-token.guard';
@@ -20,6 +20,18 @@ class StoreRequest {
   @IsOptional()
   @IsString()
   action?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  active?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  syncStock?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  syncPrice?: boolean;
 }
 
 @UseGuards(AuthTokenGuard, RolesGuard)
@@ -35,6 +47,6 @@ export class AuthController {
 
   @Post('store')
   manage(@Body() body: StoreRequest, @TypedHeaders(TenantHeadersDto) headers: TenantHeadersDto) {
-    return this.stores.run(headers.tenantName, body.cnpj, body.action ?? '', body.usuarioId);
+    return this.stores.run(headers.tenantName, body.cnpj, body.action ?? '', body.usuarioId, body);
   }
 }

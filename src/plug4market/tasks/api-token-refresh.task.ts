@@ -31,6 +31,9 @@ export class ApiTokenRefreshTasks implements OnModuleInit {
           'api-token-check-job', // Distinct job name
           { tenantId },
           {
+            jobId: 'api-token-' + tenantId,
+            removeOnComplete: true,
+            removeOnFail: true,
             attempts: 3,
             backoff: 5000
           }

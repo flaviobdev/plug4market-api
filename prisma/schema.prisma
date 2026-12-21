@@ -2157,6 +2157,8 @@ model planos_erp {
 }
 
 model plugmarket_loja_config {
+  sync_stock   Boolean?
+  sync_price   Boolean?
   id           Int       @id @default(autoincrement())
   empresaId    Int?
   cnpj         String?   @unique(map: "cnpj") @db.VarChar(20)
